@@ -9,10 +9,23 @@ fi
 origin=$(git remote get-url origin)
 branch=$(git rev-parse --abbrev-ref HEAD)
 
-# Convert SSH-style URL to HTTPS
-url="$origin"
-url=${url//:/\/}
-url=${url/git@/https://}
+# Convert SSH-style URL to HTTPS while leaving HTTP(S) remotes intact.
+case "$origin" in
+    git@*:*)
+        remote_path="${origin#git@}"
+        url="https://${remote_path/:/\/}"
+        ;;
+    ssh://git@*)
+        url="https://${origin#ssh://git@}"
+        ;;
+    http://*|https://*)
+        url="$origin"
+        ;;
+    *)
+        echo "Unsupported origin URL: $origin"
+        exit 1
+        ;;
+esac
 url=${url%.git}
 
 # If the user passed a filename, open that file

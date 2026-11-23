@@ -1,0 +1,31 @@
+#!/bin/bash
+
+# Ensure we're inside a git repo
+if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
+    echo "Not inside a git repository."
+    exit 1
+fi
+
+origin=$(git remote get-url origin)
+branch=$(git rev-parse --abbrev-ref HEAD)
+
+# Convert SSH-style URL to HTTPS
+url="$origin"
+url=${url//:/\/}
+url=${url/git@/https://}
+url=${url%.git}
+
+# If the user passed a filename, open that file
+if [ -n "$1" ]; then
+    # Normalize the filepath relative to repo root
+    repo_root=$(git rev-parse --show-toplevel)
+    filepath=$(realpath --relative-to="$repo_root" "$1")
+
+    weburl="$url/-/blob/$branch/$filepath"
+else
+    # Default: open branch root
+    weburl="$url/-/tree/$branch"
+fi
+
+echo "Opening: $weburl"
+firefox "$weburl" >/dev/null 2>&1 &

@@ -1,5 +1,23 @@
 #!/bin/bash
 
+if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+    cat <<'EOF'
+Usage: glopen [-m|--main] [file]
+
+Open the current branch or a file in the origin repository in Firefox.
+
+Options:
+  -m, --main  Open the default branch of origin instead of the current branch.
+  -h, --help  Show this help message.
+
+Examples:
+  glopen
+  glopen path/to/file
+  glopen --main path/to/file
+EOF
+    exit 0
+fi
+
 # Ensure we're inside a git repo
 if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
     echo "Not inside a git repository."

@@ -4,7 +4,7 @@ if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
     cat <<'EOF'
 Usage: glopen [-m|--main] [file]
 
-Open the current branch or a file in the origin repository in Firefox.
+Open the current branch or a file in the origin repository in the default browser.
 
 Options:
   -m, --main  Open the default branch of origin instead of the current branch.
@@ -65,7 +65,11 @@ esac
 if [ -n "$1" ]; then
     # Normalize the filepath relative to repo root
     repo_root=$(git rev-parse --show-toplevel)
-    filepath=$(realpath --relative-to="$repo_root" "$1")
+    filepath=$(perl -MCwd=abs_path -MFile::Spec -e '
+        my $path = abs_path($ARGV[1]);
+        defined $path or die "Cannot resolve path: $ARGV[1]\n";
+        print File::Spec->abs2rel($path, $ARGV[0]);
+    ' "$repo_root" "$1") || exit 1
 
     weburl="$url$web_prefix/blob/$branch/$filepath"
 else
@@ -74,4 +78,7 @@ else
 fi
 
 echo "Opening: $weburl"
-firefox "$weburl" >/dev/null 2>&1 &
+case "$(uname -s)" in
+    Darwin) open "$weburl" ;;
+    *) xdg-open "$weburl" ;;
+esac

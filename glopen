@@ -28,16 +28,21 @@ case "$origin" in
 esac
 url=${url%.git}
 
+case "$url" in
+    http://github.com/*|https://github.com/*) web_prefix="" ;;
+    *) web_prefix="/-" ;;
+esac
+
 # If the user passed a filename, open that file
 if [ -n "$1" ]; then
     # Normalize the filepath relative to repo root
     repo_root=$(git rev-parse --show-toplevel)
     filepath=$(realpath --relative-to="$repo_root" "$1")
 
-    weburl="$url/-/blob/$branch/$filepath"
+    weburl="$url$web_prefix/blob/$branch/$filepath"
 else
     # Default: open branch root
-    weburl="$url/-/tree/$branch"
+    weburl="$url$web_prefix/tree/$branch"
 fi
 
 echo "Opening: $weburl"

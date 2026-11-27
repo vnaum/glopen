@@ -7,7 +7,17 @@ if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
 fi
 
 origin=$(git remote get-url origin)
-branch=$(git rev-parse --abbrev-ref HEAD)
+if [ "$1" = "-m" ] || [ "$1" = "--main" ]; then
+    shift
+    branch=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD)
+    branch=${branch#origin/}
+    if [ -z "$branch" ]; then
+        echo "Cannot determine origin's default branch. Run: git remote set-head origin --auto" >&2
+        exit 1
+    fi
+else
+    branch=$(git rev-parse --abbrev-ref HEAD)
+fi
 
 # Convert SSH-style URL to HTTPS while leaving HTTP(S) remotes intact.
 case "$origin" in

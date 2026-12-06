@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 
 if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
     cat <<'EOF'
@@ -20,11 +20,12 @@ fi
 
 # Ensure we're inside a git repo
 if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
-    echo "Not inside a git repository."
+    echo "Not inside a git repository." >&2
     exit 1
 fi
 
-origin=$(git remote get-url origin)
+origin=$(git remote get-url origin) || exit 1
+
 if [ "$1" = "-m" ] || [ "$1" = "--main" ]; then
     shift
     branch=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD)
@@ -40,17 +41,17 @@ fi
 # Convert SSH-style URL to HTTPS while leaving HTTP(S) remotes intact.
 case "$origin" in
     git@*:*)
-        remote_path="${origin#git@}"
-        url="https://${remote_path/:/\/}"
+        remote_path=${origin#git@}
+        url="https://${remote_path%%:*}/${remote_path#*:}"
         ;;
     ssh://git@*)
         url="https://${origin#ssh://git@}"
         ;;
     http://*|https://*)
-        url="$origin"
+        url=$origin
         ;;
     *)
-        echo "Unsupported origin URL: $origin"
+        echo "Unsupported origin URL: $origin" >&2
         exit 1
         ;;
 esac
@@ -61,17 +62,44 @@ case "$url" in
     *) web_prefix="/-" ;;
 esac
 
-# If the user passed a filename, open that file
+# If the user passed a path, open it
 if [ -n "$1" ]; then
-    # Normalize the filepath relative to repo root
-    repo_root=$(git rev-parse --show-toplevel)
-    filepath=$(perl -MCwd=abs_path -MFile::Spec -e '
-        my $path = abs_path($ARGV[1]);
-        defined $path or die "Cannot resolve path: $ARGV[1]\n";
-        print File::Spec->abs2rel($path, $ARGV[0]);
-    ' "$repo_root" "$1") || exit 1
+    # Resolve the path to an absolute physical path without perl/realpath.
+    if [ -d "$1" ]; then
+        abs=$(cd -- "$1" && pwd -P) || exit 1
+        kind=tree
+    else
+        dir=$(dirname -- "$1")
+        base=$(basename -- "$1")
+        dir=$(cd -- "$dir" 2>/dev/null && pwd -P) || {
+            echo "Cannot resolve path: $1" >&2
+            exit 1
+        }
+        if [ "$dir" = "/" ]; then
+            abs="/$base"
+        else
+            abs="$dir/$base"
+        fi
+        kind=blob
+    fi
 
-    weburl="$url$web_prefix/blob/$branch/$filepath"
+    repo_root=$(cd -- "$(git rev-parse --show-toplevel)" && pwd -P) || exit 1
+
+    # Make the path relative to the repo root.
+    case "$abs" in
+        "$repo_root")   filepath="" ;;
+        "$repo_root"/*) filepath=${abs#"$repo_root"/} ;;
+        *)
+            echo "Path is outside the repository: $1" >&2
+            exit 1
+            ;;
+    esac
+
+    if [ -z "$filepath" ]; then
+        weburl="$url$web_prefix/tree/$branch"
+    else
+        weburl="$url$web_prefix/$kind/$branch/$filepath"
+    fi
 else
     # Default: open branch root
     weburl="$url$web_prefix/tree/$branch"

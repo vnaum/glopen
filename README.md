@@ -4,7 +4,7 @@ Open the current Git branch or a file in your default browser. glopen builds the
 
 ## Requirements
 
-- Bash, Git and Perl
+- A POSIX shell (`/bin/sh`) and Git
 - Linux with `xdg-open`, or macOS with `open`
 - An `origin` remote using HTTPS, HTTP, `git@host:path` or `ssh://git@host/path`
 
@@ -37,4 +37,4 @@ glopen --help              # Show help
 git remote set-head origin --auto
 ```
 
-File paths are relative to the current directory. GitHub uses its own URL format; other hosts use the GitLab-style `/-/tree/` and `/-/blob/` paths.
+File paths are relative to the current directory. A directory path opens its tree view. GitHub uses its own URL format; other hosts use the GitLab-style `/-/tree/` and `/-/blob/` paths.
